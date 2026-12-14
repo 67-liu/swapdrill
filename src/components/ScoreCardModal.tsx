@@ -297,6 +297,8 @@ export interface ScoreCardModalProps {
   date: string;
   rounds: GameRound[];
   results: RoundResult[];
+  review: Skill[];
+  focus: Skill | null;
   streak: number;
   receipt: Receipt;
   onPlayAgain: (skill: Skill | null) => void;
@@ -309,6 +311,8 @@ export function ScoreCardModal({
   date,
   rounds,
   results,
+  review,
+  focus,
   streak,
   receipt,
   onPlayAgain,
@@ -322,6 +326,8 @@ export function ScoreCardModal({
   const [toast, setToast] = useState<string | null>(null);
 
   const report = trainingReport(results);
+  const nextSkill = report.focus ?? review[0];
+  const cleared = focus && !review.includes(focus);
   const score = report.price + report.risk;
   const total = rounds.length * 2;
   const modeLabel = mode === "daily" ? "Daily 5" : "Practice";
@@ -545,22 +551,32 @@ export function ScoreCardModal({
           ))}
         </div>
         <div className="mt-4 rounded-xl border border-violet-400/20 bg-violet-400/10 p-3.5 text-sm">
+          {cleared && (
+            <p className="mb-2 font-semibold text-gem">
+              {skills[focus].label} · 3/3 focused answers correct. Skill cleared.
+            </p>
+          )}
           <p className="font-semibold text-violet-200">
-            {report.focus ? "Next drill · " + skills[report.focus].label : "All five risk questions correct"}
+            {nextSkill ? "Next drill · " + skills[nextSkill].label : "All five risk questions correct"}
           </p>
-          <p className="mt-1 text-[13px] leading-relaxed text-white/75">
-            {report.focus
-              ? skills[report.focus].tip + " Your next set includes three questions on this skill."
+          <p className="mt-1 leading-relaxed text-white/80">
+            {nextSkill
+              ? skills[nextSkill].tip + " Answer all three focused questions correctly to clear this skill."
               : "Try a fresh mix of tokens and practice applying the same checks."}
           </p>
+          {review.length > 0 && (
+            <p className="mt-2 text-xs text-white/70">
+              On this device · {review.map((s) => skills[s].label).join(" · ")}
+            </p>
+          )}
         </div>
         <button
           data-practice
           type="button"
-          onClick={() => onPlayAgain(report.focus)}
+          onClick={() => onPlayAgain(nextSkill ?? null)}
           className="tactile mt-3 w-full rounded-xl bg-gem px-3 py-3 text-sm font-bold text-ink"
         >
-          {report.focus ? "Practice " + skills[report.focus].label.toLowerCase() + " →" : "Start mixed practice →"}
+          {nextSkill ? "Practice " + skills[nextSkill].label.toLowerCase() : "Start mixed practice"}
         </button>
         <div className="mt-4 space-y-1.5">
           <p className="telemetry-label">Review your answers</p>

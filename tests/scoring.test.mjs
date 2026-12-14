@@ -158,13 +158,15 @@ test("clean, deep token is safe to explore", async (t) => {
   assert.ok(result.plainEnglishFlags.every(({ tone }) => tone === "positive"));
 });
 
-test("missing pool liquidity falls back to token reserves across the inspector", async (t) => {
+test("token-wide reserves cannot certify the depth of one pool", async (t) => {
   const result = await inspectFixture(t, { mint: mintFor(5), poolLiquidity: null, tokenLiquidity: 800_000 });
-  assert.equal(result.liquidityUsd, 800_000);
-  assert.equal(result.metrics.fdvToLiquidity, 1.25);
-  assert.equal(flag(result, "liquidity").tone, "positive");
-  assert.match(result.signals.find(({ id }) => id === "liquidity").text, /\$800K/);
-  assert.equal(result.verdict, "SAFE_TO_EXPLORE");
+  assert.equal(result.tokenReservesUsd, 800_000);
+  assert.equal(result.liquidityUsd, null);
+  assert.equal(result.metrics.fdvToLiquidity, null);
+  assert.equal(flag(result, "liquidity").tone, "warning");
+  assert.match(result.signals.find(({ id }) => id === "liquidity").text, /unavailable/);
+  assert.equal(result.verdict, "PROCEED_WITH_CAUTION");
+  assert.equal(result.observedAtMs, NOW);
 });
 
 test("a Token-2022 delegate overrides otherwise favorable checks", async (t) => {

@@ -6,8 +6,6 @@ import { fmtPrice } from "./RevealCard";
 
 export interface SparklineChartProps {
   prices: number[];
-  /** Colors the line emerald when true, crimson when false. */
-  positive: boolean;
   height?: number;
   /** Delay before the path-draw animation starts (e.g. to wait for a card flip). */
   drawDelayMs?: number;
@@ -30,7 +28,7 @@ function normPoints(clean: number[], h: number): [number, number][] {
   return clean.map((p, i) => [i / last, (PAD + (1 - (p - min) / span) * (h - PAD * 2)) / h]);
 }
 
-export function SparklineChart({ prices, positive, height = 120, drawDelayMs = 0 }: SparklineChartProps) {
+export function SparklineChart({ prices, height = 120, drawDelayMs = 0 }: SparklineChartProps) {
   const rawId = useId();
   const gradId = `spark${rawId.replace(/[^a-zA-Z0-9]/g, "")}`;
   const boxRef = useRef<HTMLDivElement>(null);
@@ -65,12 +63,12 @@ export function SparklineChart({ prices, positive, height = 120, drawDelayMs = 0
         className="flex items-center justify-center rounded-xl border border-dashed border-white/10 bg-white/[0.02] font-mono text-[11px] uppercase tracking-[0.16em] text-white/35"
         style={{ height }}
       >
-        Hourly OHLCV unavailable for this pool
+        Too few hourly prices to chart
       </div>
     );
   }
 
-  const color = positive ? "#14F195" : "#F43F5E";
+  const color = clean[clean.length - 1] >= clean[0] ? "#14F195" : "#F43F5E";
   const h = height;
   let min = Infinity;
   let max = -Infinity;
@@ -144,7 +142,7 @@ export function SparklineChart({ prices, positive, height = 120, drawDelayMs = 0
         aria-live="polite"
       >
         <span className="text-white/45">
-          {hover == null ? "latest" : `t+${active}h`}
+          {hover == null ? "last close" : `point ${active + 1}`}
           <span className="ml-2 font-semibold text-white">{fmtPrice(activePrice)}</span>
         </span>
         <span className={changeUp ? "text-gem" : "text-rug"}>
@@ -154,7 +152,7 @@ export function SparklineChart({ prices, positive, height = 120, drawDelayMs = 0
 
       <div
         ref={boxRef}
-        className="relative w-full cursor-crosshair touch-none select-none"
+        className="relative w-full cursor-crosshair touch-pan-y select-none"
         style={{ height, ...drawVars }}
         role="img"
         aria-label={`Hourly price sparkline, ${clean.length} points, ${fmtChange(start !== 0 ? ((lastPrice - start) / start) * 100 : NaN)} over the window`}
@@ -228,7 +226,7 @@ export function SparklineChart({ prices, positive, height = 120, drawDelayMs = 0
             className="pointer-events-none absolute top-0 z-10 whitespace-nowrap rounded-md border border-white/15 bg-[#07080C]/95 px-2 py-1 font-mono text-[10px] tabular-nums text-white shadow-lg"
             style={{ left: pctX(active), transform: `translate(${tipShift}, calc(-100% - 4px))` }}
           >
-            <span className="text-white/45">t+{active}h</span> {fmtPrice(activePrice)}{" "}
+            <span className="text-white/65">#{active + 1}</span> {fmtPrice(activePrice)}{" "}
             <span className={changeUp ? "text-gem" : "text-rug"}>{fmtChange(activeChange)}</span>
           </span>
         ) : null}

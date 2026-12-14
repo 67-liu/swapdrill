@@ -69,6 +69,7 @@ async function submit(path, body) {
 test("anonymous daily rounds omit identities and answers and test all five skills", async (t) => {
   const g = await start(t);
   assert.equal(g.rounds.length, 5);
+  assert.doesNotMatch(JSON.stringify(g.rounds), /poolAddress/);
   assert.doesNotMatch(JSON.stringify(g), /HIDDEN|Private token|priceChange24hPct|verdict|"answer"|"reveal"|"mint":/);
   assert.deepEqual(g.rounds.map((r) => r.question.skill).sort(), ["age", "contract", "flow", "holders", "liquidity"]);
 });
@@ -80,6 +81,7 @@ test("focused practice prioritizes missed skill and includes both price directio
   for (const r of g.rounds) {
     const answer = await submit("answer", { runId: g.runId, roundId: r.id, guess: "UP", choice: 0 });
     assert.equal(answer.status, 200);
+    assert.ok(answer.data.result.reveal.poolAddress);
     moves.add(answer.data.result.reveal.verdict);
   }
   assert.equal(moves.size, 2);

@@ -3,14 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { fmtPoolAge } from "../lib/format";
-import type {
-  ApiErrorResponse,
-  ExitQuote,
-  InspectResponse,
-  PlainEnglishFlag,
-  PreSwapVerdict,
-  SecurityAudit,
-} from "../types/game";
+import { EXAMPLE_MINT } from "../lib/exit";
+import { ExitTest } from "./ExitTest";
+import type { ApiErrorResponse, InspectResponse, PlainEnglishFlag, PreSwapVerdict, SecurityAudit } from "../types/game";
 import {
   CoinGeckoAttribution,
   fmtCompactUsd,
@@ -22,6 +17,7 @@ import {
 
 export interface PreSwapRequest {
   mint: string;
+  amount: number;
   /** Bumped on every request so the same mint can be re-checked. */
   nonce: number;
 }
@@ -32,7 +28,7 @@ export interface LatestRevealed {
 }
 
 const DEMOS = [
-  { label: "JUP", mint: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN" },
+  { label: "JUP", mint: EXAMPLE_MINT },
   { label: "BONK", mint: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263" },
   { label: "WIF", mint: "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm" },
 ] as const;
@@ -46,7 +42,7 @@ const VERDICT: Record<PreSwapVerdict, { label: string; icon: string; box: string
     glow: "rgba(52,211,153,0.22)",
   },
   PROCEED_WITH_CAUTION: {
-    label: "Proceed with Caution",
+    label: "Check the risks",
     icon: "⚠",
     box: "border-amber-400/45 bg-amber-400/10",
     text: "text-amber-300",
@@ -149,9 +145,9 @@ export function PreSwapCheckView({
 
   return (
     <section className="mx-auto w-full max-w-2xl" aria-label="Pre-swap token check">
-      <div className="glass rounded-3xl p-5 sm:p-6">
+      <div className="glass rounded-2xl p-3 sm:p-4">
         <form
-          className="flex flex-col gap-2 sm:flex-row"
+          className="flex gap-2"
           onSubmit={(e) => {
             e.preventDefault();
             void inspect(input);
@@ -164,17 +160,17 @@ export function PreSwapCheckView({
             id="preswap-mint"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Paste any Solana token address…"
+            placeholder="Solana token address"
             spellCheck={false}
             autoComplete="off"
-            className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/40 px-4 py-3 font-mono text-sm text-white placeholder:text-white/30 focus:border-pulse/60 focus:outline-none"
+            className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-base text-white placeholder:text-white/55 focus:border-pulse/60 focus:outline-none"
           />
           <button
             type="submit"
             disabled={!input.trim() || loading}
-            className="tactile rounded-xl bg-gradient-to-r from-pulse to-gem px-5 py-3 text-sm font-bold text-ink disabled:opacity-50"
+            className="tactile rounded-xl bg-violet-200 px-3 py-2 text-sm font-bold text-ink disabled:opacity-50"
           >
-            {loading ? "Checking…" : "Check token"}
+            {loading ? "Checking…" : "Check"}
           </button>
         </form>
         <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -233,7 +229,13 @@ export function PreSwapCheckView({
           </div>
         ) : null}
 
-        {state.status === "ready" ? <CheckResult key={state.data.mint} data={state.data} /> : null}
+        {state.status === "ready" ? (
+          <CheckResult
+            key={state.data.mint}
+            data={state.data}
+            initialAmount={request?.mint === state.data.mint ? request.amount : 1_000}
+          />
+        ) : null}
       </div>
     </section>
   );
@@ -266,78 +268,11 @@ function useCountUp(target: number | null, ms = 900): number | null {
   return v;
 }
 
-const SCAN_STEPS = [
-  { title: "Contract authorities", detail: "Reading mint & freeze authority" },
-  { title: "Holder concentration", detail: "Summing the top-10 wallet share" },
-  { title: "Pool depth & exit", detail: "Measuring live CoinGecko liquidity" },
-] as const;
-
-/** 3-step live audit scanner shown while the inspect request is in flight. */
 function AuditScanner() {
-  const [step, setStep] = useState(0);
-  const [tenths, setTenths] = useState(0);
-  useEffect(() => {
-    let raf = 0;
-    const t0 = performance.now();
-    const tick = (t: number) => {
-      const e = t - t0;
-      setTenths(Math.floor(e / 100));
-      setStep(Math.min(SCAN_STEPS.length - 1, Math.floor(e / 750)));
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, []);
-
   return (
-    <div className="glass fade-in rounded-3xl p-5 sm:p-6" aria-busy="true" aria-label="Running safety check">
-      <div className="flex items-center justify-between">
-        <p className="telemetry-label">Live audit scan</p>
-        <span className="font-mono text-[11px] tabular-nums text-white/50">{(tenths / 10).toFixed(1)}s</span>
-      </div>
-      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10">
-        <div
-          className="h-full origin-left bg-gradient-to-r from-pulse to-gem transition-transform duration-500 motion-reduce:transition-none"
-          style={{ transform: `scaleX(${(step + 1) / (SCAN_STEPS.length + 0.5)})` }}
-        />
-      </div>
-      <ol className="mt-4 space-y-3" aria-live="polite">
-        {SCAN_STEPS.map((s, i) => {
-          const status = i < step ? "done" : i === step ? "active" : "pending";
-          return (
-            <li
-              key={s.title}
-              className={`flex items-center gap-3 transition-opacity ${status === "pending" ? "opacity-40" : "opacity-100"}`}
-            >
-              <span className="grid h-6 w-6 shrink-0 place-items-center" aria-hidden="true">
-                {status === "done" ? (
-                  <span className="grid h-6 w-6 place-items-center rounded-full border border-emerald-400/40 bg-emerald-400/15 text-xs font-black text-emerald-300">
-                    ✓
-                  </span>
-                ) : status === "active" ? (
-                  <span className="h-5 w-5 animate-spin rounded-full border-2 border-gem/25 border-t-gem motion-reduce:animate-none" />
-                ) : (
-                  <span className="h-2 w-2 rounded-full bg-white/30" />
-                )}
-              </span>
-              <span>
-                <span className="block text-sm font-semibold text-white/90">
-                  <span className="font-mono text-[10px] text-white/40">0{i + 1} · </span>
-                  {s.title}
-                  <span className="sr-only">
-                    {" "}
-                    {status === "done" ? "completed" : status === "active" ? "in progress" : "pending"}
-                  </span>
-                </span>
-                <span className="block text-[12px] text-white/50">{s.detail}</span>
-              </span>
-            </li>
-          );
-        })}
-      </ol>
-      <p className="mt-4 text-center font-mono text-[11px] uppercase tracking-[0.16em] text-white/35">
-        Reading live onchain data from CoinGecko…
-      </p>
+    <div className="glass flex items-center gap-3 rounded-2xl p-5" role="status">
+      <span className="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-gem/35 border-t-gem motion-reduce:animate-none" />
+      <p>Checking CoinGecko pool data and Solana token controls…</p>
     </div>
   );
 }
@@ -352,185 +287,6 @@ function CountStat({ label, value, format }: { label: string; value: number | nu
         <span aria-hidden="true">{v == null ? "—" : format(v)}</span>
       </p>
     </div>
-  );
-}
-
-/* ---------- exit slippage simulator ---------- */
-
-const TRADE_MIN = 100;
-const TRADE_MAX = 25_000;
-const PRESETS = [250, 1_000, 5_000, 10_000] as const;
-
-function posToTrade(pos: number): number {
-  const raw = TRADE_MIN * Math.pow(TRADE_MAX / TRADE_MIN, pos / 1000);
-  const stepSize = raw < 1_000 ? 10 : raw < 10_000 ? 50 : 100;
-  return Math.min(TRADE_MAX, Math.max(TRADE_MIN, Math.round(raw / stepSize) * stepSize));
-}
-function tradeToPos(t: number): number {
-  return Math.round((1000 * Math.log(t / TRADE_MIN)) / Math.log(TRADE_MAX / TRADE_MIN));
-}
-function fmtUsdWhole(v: number): string {
-  return `$${Math.round(v).toLocaleString("en-US")}`;
-}
-function fmtPresetLabel(v: number): string {
-  return v >= 1000 ? `$${v / 1000}K` : `$${v}`;
-}
-
-function LiveQuote({ mint, trade }: { mint: string; trade: number }) {
-  const [quote, setQuote] = useState<ExitQuote | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [expired, setExpired] = useState(false);
-  const controller = useRef<AbortController | null>(null);
-  useEffect(() => () => controller.current?.abort(), []);
-  useEffect(() => {
-    if (!quote) return;
-    const timer = window.setTimeout(() => setExpired(true), 30000);
-    return () => window.clearTimeout(timer);
-  }, [quote]);
-  async function requestQuote() {
-    controller.current?.abort();
-    const ac = new AbortController();
-    controller.current = ac;
-    setBusy(true);
-    setQuote(null);
-    setError("");
-    setExpired(false);
-    try {
-      const res = await fetch("/api/quote?" + new URLSearchParams({ mint, usd: String(trade) }), {
-        cache: "no-store",
-        signal: ac.signal,
-      });
-      const data = await res.json();
-      if (ac.signal.aborted) return;
-      if (!res.ok) setError(data.error?.message ?? "No current quote. Try another size.");
-      else setQuote(data);
-    } catch {
-      if (!ac.signal.aborted) setError("Quote unavailable. Try again later.");
-    } finally {
-      if (!ac.signal.aborted) setBusy(false);
-    }
-  }
-  return (
-    <div className="mt-4 rounded-xl border border-violet-400/30 bg-violet-500/[.08] p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="font-mono text-xs font-semibold text-violet-200">Jupiter · Token → USDC</p>
-        <button
-          type="button"
-          data-quote
-          onClick={requestQuote}
-          disabled={busy}
-          className="tactile rounded-lg bg-violet-200 px-3 py-2 text-xs font-bold text-ink disabled:opacity-60"
-        >
-          {busy ? "Checking route…" : quote ? "Refresh quote" : "Get live quote"}
-        </button>
-      </div>
-      <div role="status">
-        {error && <p className="mt-3 text-sm text-amber-200">{error}</p>}
-        {quote && (
-          <>
-            <p className="mt-3 text-xl font-bold">
-              {quote.usdc.toLocaleString("en-US", { maximumFractionDigits: 6 })} USDC from Jupiter
-            </p>
-            <p className="mt-1 text-xs text-white/75">
-              For {quote.inputTokens.toLocaleString("en-US", { maximumSignificantDigits: 8 })} tokens
-              {quote.priceImpact !== null && <> · Route impact {quote.priceImpact.toFixed(2)}%</>} ·{" "}
-              {quote.fetchedAt.slice(11, 19)} UTC
-            </p>
-            {expired && <p className="mt-1 text-xs text-amber-300">Over 30 seconds old. Refresh for a new route.</p>}
-          </>
-        )}
-      </div>
-      <p className="mt-2 text-xs leading-relaxed text-white/65">
-        CoinGecko price sets the token quantity. Quotes can change. No wallet or trade required.
-      </p>
-    </div>
-  );
-}
-
-function SlippageSim({ liquidityUsd, mint }: { liquidityUsd: number | null; mint: string }) {
-  const [trade, setTrade] = useState(1_000);
-  const liq = liquidityUsd != null && Number.isFinite(liquidityUsd) && liquidityUsd > 0 ? liquidityUsd : null;
-  const impact = liq == null ? null : (trade / (liq + trade)) * 100;
-  const level = impact == null ? "none" : impact < 1 ? "ok" : impact < 5 ? "warning" : "danger";
-  const bar = level === "danger" ? "bg-rose-500" : level === "warning" ? "bg-amber-400" : "bg-emerald-400";
-  const txt = level === "danger" ? "text-rose-400" : level === "warning" ? "text-amber-300" : "text-emerald-300";
-  const pos = tradeToPos(trade);
-  return (
-    <Card title="Test an exit" subtitle="Select a hypothetical sale size and check the available route.">
-      <div className="flex items-baseline justify-between gap-2">
-        <label htmlFor="slip-range" className="text-[12px] text-white/55">
-          Trade size
-        </label>
-        <span className="font-mono text-2xl font-bold tabular-nums text-white">{fmtUsdWhole(trade)}</span>
-      </div>
-      <input
-        id="slip-range"
-        type="range"
-        min={0}
-        max={1000}
-        step={1}
-        value={pos}
-        onChange={(e) => setTrade(posToTrade(Number(e.target.value)))}
-        aria-valuetext={fmtUsdWhole(trade)}
-        className="slip-range mt-3"
-        style={{ "--fill": `${pos / 10}%` } as React.CSSProperties}
-      />
-      <div className="mt-1 flex justify-between font-mono text-[10px] text-white/35">
-        <span>$100</span>
-        <span>$25K</span>
-      </div>
-      <div className="mt-3 flex flex-wrap gap-2">
-        {PRESETS.map((p) => (
-          <button
-            key={p}
-            type="button"
-            onClick={() => setTrade(p)}
-            aria-pressed={trade === p}
-            className={`tactile rounded-full border px-3 py-1 font-mono text-[11px] font-semibold ${
-              trade === p
-                ? "border-gem/60 bg-gem/15 text-gem"
-                : "border-white/10 bg-white/5 text-white/70 hover:border-gem/40"
-            }`}
-          >
-            {fmtPresetLabel(p)}
-          </button>
-        ))}
-      </div>
-
-      <LiveQuote mint={mint} trade={trade} key={trade} />
-      {impact == null ? (
-        <div className="mt-4 rounded-xl border border-dashed border-white/10 p-3 text-center text-[12.5px] text-white/55">
-          Pool reserves unavailable. The reserve estimate is disabled.
-        </div>
-      ) : (
-        <div className="mt-4 rounded-xl border border-white/5 bg-white/[0.03] p-3">
-          <div className="flex items-baseline justify-between">
-            <span className="text-[12px] text-white/55">Pool depth estimate</span>
-            <span className={`font-mono text-xl font-bold tabular-nums ${txt}`}>
-              −{impact < 0.01 ? "<0.01" : impact.toFixed(2)}%
-            </span>
-          </div>
-          <div
-            className="mt-2 h-2.5 overflow-hidden rounded-full bg-white/10"
-            role="meter"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Number(impact.toFixed(2))}
-            aria-label="Reserve model estimate"
-          >
-            <div
-              className={`impact-fill h-full ${bar}`}
-              style={{ width: `${Math.min(100, Math.max(1.5, impact * 2))}%` }}
-            />
-          </div>
-          <p className="mt-2 text-xs text-white/60">Reserve model only · pool {fmtCompactUsd(liq)}</p>
-        </div>
-      )}
-      <p className="mt-2 text-[10.5px] leading-snug text-white/35">
-        This rough comparison uses trade size ÷ (reserves + trade size). It ignores routes, fees and pool curves.
-      </p>
-    </Card>
   );
 }
 
@@ -632,7 +388,7 @@ function WhaleCard({ pct, holders }: { pct: number | null; holders: number | nul
   return (
     <Card title="Large holders" subtitle="Do a few wallets own most of it?">
       <div className="flex items-baseline justify-between">
-        <span className="text-[12px] text-white/55">Top 10 holders own</span>
+        <span className="text-sm text-white/70">Up to 10 reported wallets</span>
         <span className={`font-mono text-2xl font-bold ${txt}`}>{v.toFixed(1)}%</span>
       </div>
       <div
@@ -641,7 +397,7 @@ function WhaleCard({ pct, holders }: { pct: number | null; holders: number | nul
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(v)}
-        aria-label="Top 10 holders share of supply"
+        aria-label="Reported large wallets’ share of supply"
       >
         <div className={`h-full ${bar} transition-[width] duration-700`} style={{ width: `${v}%` }} />
       </div>
@@ -674,7 +430,9 @@ function PoolCard({ data }: { data: InspectResponse }) {
 
   const liqNote =
     liq == null
-      ? "Pool size not reported."
+      ? data.tokenReservesUsd == null
+        ? "Pool size not reported."
+        : fmtCompactUsd(data.tokenReservesUsd) + " across pools. This pool’s share is unknown."
       : liq >= 500_000
         ? "Larger reserves usually reduce price impact. Check a route for your amount."
         : liq >= 50_000
@@ -709,7 +467,7 @@ function PoolCard({ data }: { data: InspectResponse }) {
     <Card title="Pool Depth & Exit Ease" subtitle="If you buy, how easy is it to sell later?">
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         <PoolRow label="Money in the pool" value={fmtCompactUsd(liq)} note={liqNote} />
-        <PoolRow label="Traded in 24h" value={fmtCompactUsd(vol)} note={volNote} />
+        <PoolRow label="Token volume · 24h" value={fmtCompactUsd(vol)} note={volNote} />
         <PoolRow label="Pool age" value={fmtPoolAge(age)} note={ageNote} />
       </div>
       {buys == null || sells == null || !total ? (
@@ -771,7 +529,7 @@ function Checklist({ flags }: { flags: PlainEnglishFlag[] }) {
   );
 }
 
-function CheckResult({ data }: { data: InspectResponse }) {
+function CheckResult({ data, initialAmount }: { data: InspectResponse; initialAmount: number }) {
   const v = VERDICT[data.verdict] ?? VERDICT.PROCEED_WITH_CAUTION;
   const [copied, setCopied] = useState("");
   const timer = useRef<number | undefined>(undefined);
@@ -790,25 +548,26 @@ function CheckResult({ data }: { data: InspectResponse }) {
 
   return (
     <div className="pop-in space-y-3">
-      <div className={`glass relative overflow-hidden rounded-3xl border p-5 sm:p-6 ${v.box}`} role="status">
+      <div className={`glass relative overflow-hidden rounded-2xl border p-4 sm:p-5 ${v.box}`} role="status">
         <div
           className="pointer-events-none absolute -right-20 -top-20 h-56 w-56 rounded-full blur-3xl"
           style={{ background: v.glow }}
         />
-        <div className="relative flex items-center gap-3">
+        <div className="relative flex flex-wrap items-center justify-between gap-2">
           <span
             aria-hidden="true"
-            className={`grid h-11 w-11 place-items-center rounded-2xl border text-xl font-black ${v.box} ${v.text}`}
+            className={`grid h-8 w-8 place-items-center rounded-xl border text-base font-black ${v.box} ${v.text}`}
           >
             {v.icon}
           </span>
-          <div>
-            <p className="telemetry-label">Pre-swap verdict</p>
-            <p className={`text-2xl font-black tracking-tight sm:text-3xl ${v.text}`}>{v.label}</p>
-          </div>
+          <p className="sr-only">Pre-swap verdict</p>
+          <p className={`flex-1 text-xl font-bold tracking-tight ${v.text}`}>{v.label}</p>
+          <span className="text-xs text-white/70">
+            Pool read {new Date(data.observedAtMs).toISOString().slice(11, 16)} UTC
+          </span>
         </div>
-        <p className="relative mt-3 text-[15px] leading-snug text-white/90">{data.plainEnglishSummary}</p>
-        <div className="relative mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <p className="relative mt-2 text-base leading-snug text-white/90">{data.plainEnglishSummary}</p>
+        <div className="relative mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
           <span className="min-w-0 break-all text-lg font-bold">
             {data.name} <span className="text-white/50">${data.symbol}</span>
           </span>
@@ -833,25 +592,14 @@ function CheckResult({ data }: { data: InspectResponse }) {
           <span role="status" className="sr-only">
             {copied}
           </span>
-          {data.gtScore != null ? (
-            <span
-              className="rounded-full border border-pulse/40 bg-pulse/10 px-2.5 py-0.5 font-mono text-[11px] text-pulse"
-              title="GeckoTerminal trust score (0–100)"
-            >
-              Trust score {Math.round(data.gtScore)}/100
-            </span>
-          ) : null}
-          {data.holderCount != null ? (
-            <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 font-mono text-[11px] text-white/70">
-              {fmtInt(data.holderCount)} holders
-            </span>
-          ) : null}
+          <CoinGeckoAttribution />
         </div>
       </div>
 
+      <ExitTest mint={data.mint} reserves={data.liquidityUsd} initialAmount={initialAmount} />
       <div className="grid grid-cols-3 gap-2">
-        <CountStat label="Liquidity" value={data.liquidityUsd} format={(v) => fmtCompactUsd(v)} />
-        <CountStat label="Top-10 hold" value={data.top10HolderPct} format={(v) => `${v.toFixed(1)}%`} />
+        <CountStat label="Main pool" value={data.liquidityUsd} format={(v) => fmtCompactUsd(v)} />
+        <CountStat label="Top wallets" value={data.top10HolderPct} format={(v) => `${v.toFixed(1)}%`} />
         <CountStat label="Holders" value={data.holderCount} format={(v) => fmtInt(v)} />
       </div>
 
@@ -860,7 +608,6 @@ function CheckResult({ data }: { data: InspectResponse }) {
         <WhaleCard pct={data.top10HolderPct} holders={data.holderCount} />
       </div>
       <PoolCard data={data} />
-      <SlippageSim mint={data.mint} liquidityUsd={data.liquidityUsd} />
       <Checklist flags={data.plainEnglishFlags ?? []} />
 
       <footer className="glass flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3">
@@ -880,6 +627,16 @@ function CheckResult({ data }: { data: InspectResponse }) {
         >
           Jupiter ↗
         </a>
+        {data.metrics.poolAddress && (
+          <a
+            href={`https://www.geckoterminal.com/solana/pools/${data.metrics.poolAddress}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-sm text-gem"
+          >
+            Main pool on GeckoTerminal
+          </a>
+        )}
         <span className="sm:ml-auto">
           <CoinGeckoAttribution />
         </span>

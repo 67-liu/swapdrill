@@ -13,8 +13,9 @@ import {
 } from "react";
 
 import { APP_ID, APP_NAME } from "../lib/brand";
+import { EXAMPLE_MINT } from "../lib/exit";
 import { fmtPoolAge } from "../lib/format";
-import { skills } from "../lib/training";
+import { parseReview, skills, updateReview } from "../lib/training";
 import type {
   AnswerResponse,
   ApiErrorResponse,
@@ -28,6 +29,7 @@ import type {
   Verdict,
 } from "../types/game";
 import {
+  CoinGeckoAttribution,
   RevealCard,
   SecurityPills,
   fmtCompactUsd,
@@ -39,6 +41,9 @@ import {
 } from "./RevealCard";
 import { ScoreCardModal, readDailyStreak, recordDailyResult, utcToday } from "./ScoreCardModal";
 import { PreSwapCheckView, type LatestRevealed, type PreSwapRequest } from "./PreSwapCheckView";
+import { WorkedExample } from "./WorkedExample";
+
+const REVIEW_KEY = APP_ID + ":review:v1";
 
 /* ---------- procedural Web Audio SFX ---------- */
 
@@ -178,14 +183,14 @@ function InfoTip({ label, text }: { label: string; text: string }) {
 
 function Stat({ label, value, sub, tone }: { label: ReactNode; value: string; sub?: string; tone?: string }) {
   return (
-    <div className="min-w-0 rounded-xl border border-white/[0.06] bg-black/25 p-2.5 sm:rounded-2xl sm:p-4">
+    <div className="min-w-0 rounded-xl border border-white/[0.06] bg-black/25 p-2.5 max-[360px]:p-1.5 sm:rounded-2xl sm:p-4">
       <p className="telemetry-label">{label}</p>
       <p
         className={`mt-0.5 break-all font-mono text-lg font-semibold sm:mt-1.5 tracking-tight sm:text-2xl ${tone ?? "text-white"}`}
       >
         {value}
       </p>
-      {sub ? <p className="mt-1 hidden text-[11px] leading-snug text-white/65 sm:block">{sub}</p> : null}
+      {sub ? <p className="mt-1 hidden text-xs leading-snug text-white/75 sm:block">{sub}</p> : null}
     </div>
   );
 }
@@ -249,9 +254,9 @@ function CluesFace({
         <Stat
           label={
             <>
-              Liquidity
+              Pool funds
               <InfoTip
-                label="Liquidity"
+                label="Pool funds"
                 text="Reserves available in this trading pool. A larger pool usually absorbs a sale more easily."
               />
             </>
@@ -262,15 +267,15 @@ function CluesFace({
         <Stat
           label={
             <>
-              FDV / Liq
+              Value ratio
               <InfoTip
-                label="FDV / Liq"
-                text="Total token value divided by the money in the pool. A high number means a big price tag sitting on a small pool, which can make price sensitive to sales."
+                label="Value ratio"
+                text="The value of all tokens at the recorded price divided by pool funds. A high ratio can mean sales move the price more."
               />
             </>
           }
           value={`${c.fdvToLiquidity.toFixed(1)}×`}
-          sub={h?.fdvToLiquidity || (fdvHot ? "Thin pool · high slippage" : "Healthy cover · easy to exit")}
+          sub={h?.fdvToLiquidity || "Fully diluted value relative to pool funds"}
           tone={fdvHot ? "text-risk" : undefined}
         />
         <Stat
@@ -279,7 +284,11 @@ function CluesFace({
           sub={h?.poolAge || (c.poolAgeHours < 72 ? "Brand-new pool · riskier" : "Has been around a while")}
           tone={c.poolAgeHours < 24 ? "text-risk" : undefined}
         />
-        <Stat label="Trades" value={fmtInt(c.transactions24h)} sub={h?.volumeTrend || "Swaps in the last day"} />
+        <Stat
+          label="Trades"
+          value={fmtInt(c.transactions24h)}
+          sub={c.poolAgeHours < 24 ? "Since this pool opened" : "Swaps in the last day"}
+        />
       </div>
 
       {hasKnownAudit(c.securityAudit) ? (
@@ -291,9 +300,9 @@ function CluesFace({
 
       <div className="relative mt-2 rounded-xl border border-white/[0.06] bg-black/25 p-2.5 sm:mt-3 sm:p-4">
         <div className="flex items-center justify-between">
-          <p className="telemetry-label">Trade mix</p>
+          <p className="telemetry-label">Trade count</p>
           <p className="font-mono text-xs text-white/70">
-            {ratio == null ? "No sells · ∞" : `${ratio.toFixed(2)}× buys per sell`}
+            {ratio == null ? "No sells" : `${ratio.toFixed(2)}× buys per sell`}
           </p>
         </div>
         <div className="mt-2.5 flex h-2.5 overflow-hidden rounded-full bg-rug/70">
@@ -330,7 +339,7 @@ function CluesFace({
             onClick={() => onGuess(v)}
             className={`tactile flex items-center justify-between rounded-2xl border px-4 py-3 text-lg font-bold sm:px-6 sm:py-4 sm:text-2xl ${v === "UP" ? "border-gem/40 bg-gem/10 text-gem hover:bg-gem/20" : "border-rug/40 bg-rug/10 text-rose-400 hover:bg-rug/20"}`}
           >
-            <span>{v === "UP" ? "↗  Rose" : "↘  Fell"}</span>
+            <span>{v === "UP" ? "Rose" : "Fell"}</span>
             <kbd className="rounded-md border border-current/25 px-2 py-1 font-mono text-xs">
               {v === "UP" ? "→" : "←"}
             </kbd>
@@ -610,6 +619,7 @@ export function GameBoard() {
   const [checkReq, setCheckReq] = useState<PreSwapRequest | null>(null);
   const [muted, setMuted] = useState(false);
   const [streak, setStreak] = useState(0);
+  const [review, setReview] = useState<Skill[]>([]);
   const mutedRef = useRef(false);
   const answerRef = useRef<AbortController | null>(null);
   const sfxTimer = useRef<number | undefined>(undefined);
@@ -628,10 +638,15 @@ export function GameBoard() {
       const m = (localStorage.getItem(MUTE_KEY) ?? localStorage.getItem("tailswipe:muted")) === "1";
       mutedRef.current = m;
       setMuted(m);
+      setReview(parseReview(localStorage.getItem(REVIEW_KEY)));
     } catch {
       /* ignore */
     }
     setStreak(readDailyStreak());
+    if (window.location.hash === "#jup") {
+      setShowCheck(true);
+      setCheckReq({ mint: EXAMPLE_MINT, amount: 1_000, nonce: 1 });
+    }
   }, []);
 
   const sfx = useCallback((k: Sfx) => {
@@ -748,6 +763,13 @@ export function GameBoard() {
         setResults(completed);
         if (data.receipt) {
           setReceipt(data.receipt);
+          const pending = updateReview(review, completed, focus);
+          setReview(pending);
+          try {
+            localStorage.setItem(REVIEW_KEY, JSON.stringify(pending));
+          } catch {
+            // Practice still works when browser storage is disabled.
+          }
           if (mode === "daily")
             setStreak(
               recordDailyResult(
@@ -768,7 +790,7 @@ export function GameBoard() {
         }
       }
     },
-    [guess, round, state, result, results, mode, sfx],
+    [guess, round, state, result, results, mode, sfx, review, focus],
   );
 
   const next = useCallback(() => {
@@ -787,7 +809,7 @@ export function GameBoard() {
     const onKey = (e: KeyboardEvent) => {
       if (scoreOpen || showCheck || busy || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
       const el = e.target as HTMLElement | null;
-      if (el?.closest("input, textarea, select, [contenteditable], [role=dialog], summary")) return;
+      if (el?.closest("input, textarea, select, [contenteditable], [role=dialog], dialog, summary")) return;
       if (result && (e.key === "ArrowRight" || (e.key === "Enter" && !el?.closest("button,a")))) next();
       else if (!result && !guess && (e.key === "ArrowLeft" || e.key === "ArrowRight"))
         chooseMove(e.key === "ArrowLeft" ? "DOWN" : "UP");
@@ -803,6 +825,8 @@ export function GameBoard() {
     sfx("click");
     clearSfxTimer();
     setShowCheck(false);
+    if (window.location.hash === "#jup")
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
     if (m !== mode) {
       setMode(m);
       setFocus(null);
@@ -811,14 +835,15 @@ export function GameBoard() {
   };
 
   const openCheck = useCallback(
-    (mint?: string) => {
+    (mint?: string, amount = 1_000) => {
       sfx("click");
       clearSfxTimer();
       setShowCheck(true);
-      if (mint) setCheckReq((r) => ({ mint, nonce: (r?.nonce ?? 0) + 1 }));
+      if (mint) setCheckReq((r) => ({ mint, amount, nonce: (r?.nonce ?? 0) + 1 }));
+      else if (!showCheck) setCheckReq(null);
       window.scrollTo({ top: 0, behavior: "smooth" });
     },
-    [sfx, clearSfxTimer],
+    [sfx, clearSfxTimer, showCheck],
   );
 
   const latest = results.at(-1)?.reveal;
@@ -847,7 +872,9 @@ export function GameBoard() {
             </div>
             <div className="leading-tight">
               <p className="text-base font-extrabold tracking-tight">{APP_NAME}</p>
-              <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-white/60">Learn before you swap</p>
+              <p className="hidden font-mono text-[10px] uppercase tracking-[0.06em] text-white/70 min-[400px]:block">
+                Learn before you swap
+              </p>
             </div>
           </div>
 
@@ -896,7 +923,7 @@ export function GameBoard() {
         </div>
       </header>
 
-      <main inert={scoreOpen} className="mx-auto w-full max-w-3xl flex-1 px-3 pb-8 pt-4 sm:px-6 sm:pt-7">
+      <main inert={scoreOpen} className="mx-auto w-full max-w-3xl flex-1 px-3 pb-8 pt-3 sm:px-6 sm:pt-6">
         <div className="mb-3 flex flex-wrap items-end justify-between gap-2 sm:mb-5">
           <div>
             <p className="font-mono text-[11px] uppercase tracking-[.14em] text-gem">
@@ -911,7 +938,7 @@ export function GameBoard() {
             </p>
             <h1 className="mt-1 text-2xl font-bold leading-tight tracking-tight sm:text-[32px]">
               {showCheck
-                ? "What should I check before a swap?"
+                ? "Could you sell at that price?"
                 : result
                   ? "Price & risk review"
                   : guess
@@ -931,8 +958,32 @@ export function GameBoard() {
             </div>
           )}
         </div>
+        {showCheck && result && (
+          <button
+            type="button"
+            className="tactile mb-3 rounded-lg border border-white/15 px-3 py-2 text-sm font-semibold text-gem"
+            onClick={() => switchMode(mode)}
+          >
+            Return to round {index + 1} of 5
+          </button>
+        )}
+        {!showCheck && !result && !guess && index === 0 && mode === "daily" && (
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2 text-sm text-white/80 sm:mb-3">
+            <span>Guess the move. Test a sale. No wallet.</span>
+            <div className="flex flex-wrap items-center gap-x-4">
+              <WorkedExample onLive={() => openCheck(EXAMPLE_MINT)} />
+              <button
+                type="button"
+                className="tactile py-1 font-semibold text-gem underline decoration-gem/40 underline-offset-4"
+                onClick={() => openCheck(EXAMPLE_MINT)}
+              >
+                Simulate $1,000 of JUP
+              </button>
+            </div>
+          </div>
+        )}
         {!showCheck && round && (
-          <div className="mb-4">
+          <div className="mb-3">
             <div className="mb-2 flex items-center justify-between gap-2 text-xs text-white/65">
               <span className="hidden sm:inline">Token {index + 1} of 5</span>
               <span className="sm:hidden">
@@ -1018,9 +1069,33 @@ export function GameBoard() {
               </SwipeCard>
             ))}
           {round && !result && !guess && (
-            <p className="mt-4 text-center text-xs text-white/60">
-              Swipe or use ← → to guess a past move. Then answer one risk question. No wallet needed.
-            </p>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-white/70">
+              <span>Tap, swipe or use arrow keys. Then answer one risk question.</span>
+              <CoinGeckoAttribution />
+            </div>
+          )}
+          {!guess && !result && index === 0 && mode === "daily" && review.length > 0 && (
+            <section
+              aria-label="Skills to revisit"
+              className="mt-4 rounded-2xl border border-violet-300/20 bg-violet-400/5 p-4"
+            >
+              <h2 className="font-bold text-violet-100">Skills to revisit</h2>
+              <p className="mt-1 text-sm text-white/75">
+                Saved on this device. Get all three focused questions right in one set to clear a skill.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {review.map((skill) => (
+                  <button
+                    type="button"
+                    key={skill}
+                    onClick={() => playAnother(skill)}
+                    className="tactile rounded-xl border border-violet-300/30 bg-violet-300/10 px-3 py-2 text-sm font-semibold"
+                  >
+                    {skills[skill].label}
+                  </button>
+                ))}
+              </div>
+            </section>
           )}
         </div>
       </main>
@@ -1034,6 +1109,8 @@ export function GameBoard() {
           date={state.date}
           rounds={state.rounds}
           results={results}
+          review={review}
+          focus={focus}
           streak={streak}
           onPlayAgain={playAnother}
         />

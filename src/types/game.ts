@@ -28,6 +28,7 @@ export interface VolumeClue {
 export interface ExitQuote {
   inputTokens: number;
   usdc: number;
+  referencePriceUsd: number;
   priceImpact: number | null;
   fetchedAt: string;
 }
@@ -72,6 +73,8 @@ export interface RoundReveal {
   symbol: string;
   mint: string;
   dex: string;
+  /** Older daily snapshots can predate the pool link. */
+  poolAddress?: string;
   /** USD price of the selected pool's base token at discovery. */
   priceUsd: number | null;
   priceChange24hPct: number;
@@ -171,8 +174,11 @@ export interface InspectResponse {
   name: string;
   symbol: string;
   priceUsd: number | null;
-  /** Leading pool reserves, falling back to the token-wide total when unavailable. */
+  /** Local observation time of the CoinGecko token snapshot, not a block timestamp. */
+  observedAtMs: number;
+  /** Only the leading pool can be used to estimate its depth. */
   liquidityUsd: number | null;
+  tokenReservesUsd: number | null;
   volume24hUsd: number | null;
   /** CoinGecko reports these for its top pool, not across every pool. */
   buys24h: number | null;

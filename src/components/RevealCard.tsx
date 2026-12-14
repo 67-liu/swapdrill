@@ -6,6 +6,7 @@ import type { GameRound, SecurityAudit, SignalBullet } from "../types/game";
 import type { RoundResult } from "../types/game";
 import { skills } from "../lib/training";
 import { SparklineChart } from "./SparklineChart";
+import { PoolLesson, SizePicker } from "./ExitTest";
 
 /* ---------- shared formatting helpers (owned by the frontend) ---------- */
 
@@ -134,7 +135,9 @@ export function SecurityPills({
     <div className={`flex flex-wrap items-center gap-1.5 ${className}`} aria-label="Solana security audit">
       <AuthorityPill name="Mint" revoked={audit.mintAuthorityRevoked} showUnknown={showUnknown} />
       <AuthorityPill name="Freeze" revoked={audit.freezeAuthorityRevoked} showUnknown={showUnknown} />
-      {audit.tokenProgram !== "Unknown" ? <span className={PILL_PROG}>{audit.tokenProgram}</span> : null}
+      {audit.tokenProgram !== "Unknown" ? (
+        <span className={`${PILL_PROG} ${showUnknown ? "" : "max-[360px]:hidden"}`}>{audit.tokenProgram}</span>
+      ) : null}
     </div>
   );
 }
@@ -159,12 +162,13 @@ export interface RevealCardProps {
   isLast: boolean;
   onNext: () => void;
   /** Opens the Pre-Swap Check tab and runs the full check on this mint. */
-  onFullCheck?: (mint: string) => void;
+  onFullCheck?: (mint: string, amount: number) => void;
 }
 
 export function RevealCard({ round, result, isLast, onNext, onFullCheck }: RevealCardProps) {
   const { reveal } = result;
   const { question } = round;
+  const [amount, setAmount] = useState(1_000);
   const [copyFeedback, setCopyFeedback] = useState("");
   const copyTimer = useRef<number | undefined>(undefined);
   const nextRef = useRef<HTMLButtonElement>(null);
@@ -172,7 +176,9 @@ export function RevealCard({ round, result, isLast, onNext, onFullCheck }: Revea
   const both = result.correct && result.riskCorrect;
 
   useEffect(() => {
-    const t = window.setTimeout(() => nextRef.current?.focus({ preventScroll: true }), 650);
+    const t = window.setTimeout(() => {
+      if (document.activeElement === document.body) nextRef.current?.focus({ preventScroll: true });
+    }, 650);
     return () => window.clearTimeout(t);
   }, []);
 
@@ -200,10 +206,12 @@ export function RevealCard({ round, result, isLast, onNext, onFullCheck }: Revea
           ))}
         </span>
       )}
-      <div role="status" className="grid gap-3 sm:grid-cols-[.8fr_1.2fr]">
-        <div className="rounded-2xl border border-white/10 bg-black/25 p-4">
+      <div role="status" className="grid grid-cols-[.85fr_1.15fr] gap-2 sm:grid-cols-[.8fr_1.2fr] sm:gap-3">
+        <div className="min-w-0 rounded-2xl border border-white/10 bg-black/25 p-3 sm:p-4">
           <p className="telemetry-label">Price · {result.correct ? "Correct" : "Missed"}</p>
-          <p className={`mt-2 font-mono text-2xl font-semibold ${up ? "text-gem" : "text-rose-400"}`}>
+          <p
+            className={`mt-2 break-words font-mono text-lg font-semibold sm:text-2xl ${up ? "text-gem" : "text-rose-400"}`}
+          >
             {fmtPct(reveal.priceChange24hPct)}
           </p>
           <p className="mt-1 text-xs text-white/65">
@@ -211,11 +219,11 @@ export function RevealCard({ round, result, isLast, onNext, onFullCheck }: Revea
             {round.clues.poolAgeHours < 24 ? "partial day" : "past 24h"}
           </p>
         </div>
-        <div className="rounded-2xl border border-violet-400/25 bg-violet-400/10 p-4">
+        <div className="min-w-0 rounded-2xl border border-violet-400/25 bg-violet-400/10 p-3 sm:p-4">
           <p className="telemetry-label">
             {skills[result.skill].label} · {result.riskCorrect ? "Correct" : "Missed"}
           </p>
-          <p className="mt-2 text-lg font-bold">{question.options[result.answer]}</p>
+          <p className="mt-2 text-base font-bold leading-tight sm:text-lg">{question.options[result.answer]}</p>
           {!result.riskCorrect && (
             <p className="mt-1 text-xs text-white/65">You chose {question.options[result.choice]}</p>
           )}
@@ -271,26 +279,20 @@ export function RevealCard({ round, result, isLast, onNext, onFullCheck }: Revea
         </div>
       </div>
 
-      <SecurityPills audit={reveal.securityAudit} className="relative mt-3" />
-
-      {/* chart */}
-      <div className="relative mt-4 rounded-2xl border border-white/5 bg-black/30 p-3">
-        <div className="mb-2 flex items-center justify-between">
-          <span className="telemetry-label">Hourly close · USD</span>
-          <span className="font-mono text-[10px] text-white/35">{reveal.ohlcvClosePrices.length} pts</span>
-        </div>
-        <SparklineChart prices={reveal.ohlcvClosePrices} positive={up} height={82} drawDelayMs={130} />
+      <div className="relative mt-3 rounded-2xl border border-violet-300/15 bg-violet-400/5 p-3 sm:p-4">
+        <PoolLesson amount={amount} reserves={round.clues.liquidityUsd} />
+        <SizePicker value={amount} onSelect={setAmount} />
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-2">
+      <div className="mt-3 flex flex-wrap items-center gap-2">
         {onFullCheck && (
           <button
             type="button"
             data-inspect
-            onClick={() => onFullCheck(reveal.mint)}
+            onClick={() => onFullCheck(reveal.mint, amount)}
             className="tactile flex-auto rounded-xl border border-violet-400/50 bg-violet-400/10 px-4 py-3 text-sm font-semibold text-violet-100 hover:bg-violet-400/20"
           >
-            Check this token ↗
+            Check this token
           </button>
         )}
         <button
@@ -300,8 +302,22 @@ export function RevealCard({ round, result, isLast, onNext, onFullCheck }: Revea
           onClick={onNext}
           className="tactile flex-auto rounded-xl bg-gem px-5 py-3 text-sm font-bold text-ink"
         >
-          {isLast ? "View training report" : "Next token →"}
+          {isLast ? "View training report" : "Next token"}
         </button>
+      </div>
+      <SecurityPills audit={reveal.securityAudit} className="relative mt-4" />
+      <div className="relative mt-3 rounded-2xl border border-white/5 bg-black/30 p-3">
+        <div className="mb-2 flex items-center justify-between">
+          <span className="telemetry-label">Hourly close · USD</span>
+          <span className="font-mono text-xs text-white/65">{reveal.ohlcvClosePrices.length} pts</span>
+        </div>
+        <SparklineChart prices={reveal.ohlcvClosePrices} height={82} drawDelayMs={130} />
+        {reveal.ohlcvClosePrices.length >= 2 && (
+          <p className="mt-4 text-xs leading-relaxed text-white/70">
+            The score uses CoinGecko’s reported price move. This chart starts at the first available hourly close. Hours
+            with no trades can be missing.
+          </p>
+        )}
       </div>
       <details className="mt-4 border-t border-white/10 pt-3">
         <summary className="cursor-pointer text-sm font-semibold">Why the price and risk signals can differ</summary>
@@ -311,6 +327,16 @@ export function RevealCard({ round, result, isLast, onNext, onFullCheck }: Revea
         <SignalList signals={reveal.signals} />
       </details>
       <footer className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        {reveal.poolAddress && (
+          <a
+            href={`https://www.geckoterminal.com/solana/pools/${reveal.poolAddress}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-sm text-gem"
+          >
+            View pool on GeckoTerminal
+          </a>
+        )}
         <a href={reveal.solscanUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-white/65">
           View on Solscan ↗
         </a>

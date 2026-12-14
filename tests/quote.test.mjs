@@ -46,8 +46,18 @@ test("quote sells the correct token quantity for USDC with no wallet or transact
   const q = await r.json();
   assert.equal(q.usdc, 995.75);
   assert.equal(q.inputTokens, 4000);
+  assert.equal(q.referencePriceUsd, 0.25);
   assert.equal(q.priceImpact, -0.2);
   assert.ok(!("transaction" in q));
+});
+test("a server outage is not evidence that an exit route is missing", async (t) => {
+  const r = await quote(t, 1004, () => new Response(null, { status: 503 }));
+  assert.equal(r.status, 502);
+  assert.doesNotMatch((await r.json()).error.message, /no live route/i);
+});
+test("impossible raw token output is rejected", async (t) => {
+  const r = await quote(t, 1005, (valid) => Response.json({ ...valid, outAmount: "18446744073709551616" }));
+  assert.equal(r.status, 502);
 });
 test("a mismatched quote never passes as executable output", async (t) => {
   const r = await quote(t, 1002, (valid) => Response.json({ ...valid, inAmount: "1" }));

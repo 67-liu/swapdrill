@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
 import bs58 from "bs58";
+import { compareRates } from "../src/lib/exit.ts";
 const base = new URL(process.argv[2] ?? "http://localhost:3000");
 async function call(path, data, status = 200) {
   const r = await fetch(new URL(path, base), {
@@ -18,6 +19,7 @@ for (const path of ["/", "/verify"]) {
   assert.equal(page.status, 200);
   const html = await page.text();
   assert.ok(html.includes("SwapDrill"));
+  if (path === "/") assert.ok(html.includes("Recorded example"));
   const urls = [...new Set([...html.matchAll(/(?:src|href)="(\/_next\/static\/[^"]+)"/g)].map((m) => m[1]))];
   assert.ok(urls.length > 2);
   for (let i = 0; i < urls.length; i += 4) {
@@ -34,7 +36,7 @@ for (const path of ["/", "/verify"]) {
 const daily = await call("/api/daily-challenge");
 assert.equal(daily.rounds.length, 5);
 assert.equal(new Set(daily.rounds.map((r) => r.question.skill)).size, 5);
-assert.doesNotMatch(JSON.stringify(daily.rounds), /"(mint|verdict|answer|reveal|symbol)":/);
+assert.doesNotMatch(JSON.stringify(daily.rounds), /"(mint|verdict|answer|reveal|symbol|poolAddress)":/);
 let receipt;
 const another = await call("/api/daily-challenge");
 if (another.date === daily.date) {
@@ -77,6 +79,18 @@ const mint = "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN";
 const check = await call("/api/inspect?mint=" + mint);
 assert.equal(check.mint, mint);
 assert.equal(check.securityAudit.decimals, 6);
-const quote = await call("/api/quote?mint=" + mint + "&usd=1000");
-assert.ok(quote.usdc > 0);
-console.log("PASS focused questions, Solana mint checks, read-only Jupiter quote", quote.fetchedAt);
+assert.ok(check.observedAtMs > 0);
+const small = await call("/api/quote?mint=" + mint + "&usd=100");
+await new Promise((resolve) => setTimeout(resolve, 2100));
+const large = await call("/api/quote?mint=" + mint + "&usd=1000");
+assert.ok(small.usdc > 0 && large.usdc > 0);
+assert.ok(!("transaction" in small) && !("transaction" in large));
+const comparison = compareRates(small, large);
+if (large.referencePriceUsd === small.referencePriceUsd) {
+  assert.ok(comparison);
+  console.log("PASS matched JUP quotes", small.usdc, large.usdc, large.fetchedAt);
+} else {
+  assert.equal(comparison, null);
+  console.log("PASS withheld comparison after reference price changed", large.fetchedAt);
+}
+console.log("PASS focused questions and Solana mint checks");

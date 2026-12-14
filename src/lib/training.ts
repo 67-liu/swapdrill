@@ -21,6 +21,26 @@ export const skills: Record<Skill, { label: string; tip: string }> = {
 };
 export const skillList = Object.keys(skills) as Skill[];
 
+export function parseReview(value: string | null): Skill[] {
+  try {
+    const list = JSON.parse(value ?? "[]");
+    return Array.isArray(list) ? [...new Set<Skill>(list.filter((skill) => skillList.includes(skill)))] : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Only a completed three-question focus set retires a skill. Price guesses never affect review. */
+export function updateReview(previous: Skill[], results: RoundResult[], focus: Skill | null) {
+  const pending = new Set(previous);
+  for (const result of results) if (!result.riskCorrect) pending.add(result.skill);
+  if (focus) {
+    const work = results.filter((result) => result.skill === focus);
+    if (work.length === 3 && work.every((result) => result.riskCorrect)) pending.delete(focus);
+  }
+  return [...pending];
+}
+
 export function trainingReport(results: RoundResult[]) {
   const breakdown = skillList.map((skill) => {
     const rows = results.filter((r) => r.skill === skill);

@@ -615,6 +615,7 @@ function enrichRounds(snapshots: RoundSnapshot[], focus?: Skill): Promise<Drill[
         ...exercise(order[i], clues, holders, parseInt(rank.slice(4, 8), 16), order[i] === focus ? i / 2 : 0),
         reveal: {
           verdict,
+          poolAddress: pool.address,
           name,
           symbol,
           mint,
@@ -665,7 +666,7 @@ export async function inspectToken(mint: string): Promise<InspectResponse> {
     getSecurityAudit(mint),
   ]);
   const { topPool, fdvUsd, observedAtMs, ...token } = snapshot;
-  const liquidityUsd = topPool?.liquidityUsd ?? token.liquidityUsd;
+  const liquidityUsd = topPool?.liquidityUsd ?? null;
   const buys24h = topPool?.buys24h ?? null;
   const sells24h = topPool?.sells24h ?? null;
   const metrics = {
@@ -682,6 +683,8 @@ export async function inspectToken(mint: string): Promise<InspectResponse> {
   const { riskGrade, signals, analystTakeaway } = signalBreakdown(signalMetrics, securityAudit);
   return {
     ...token,
+    observedAtMs,
+    tokenReservesUsd: token.liquidityUsd,
     liquidityUsd,
     buys24h,
     sells24h,
