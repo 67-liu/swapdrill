@@ -1,34 +1,84 @@
 WEBVTT
 
-00:00:00.100 --> 00:00:06.770
-A token can rally and still be hard to sell. SwapDrill teaches you to tell those two stories apart.
+00:00:00.100 --> 00:00:03.990
+A Solana token rose 963% in one day.
 
-00:00:07.050 --> 00:00:14.090
-Each day, you get five real Solana pools from CoinGecko. The name is hidden, so you have to read the data.
+00:00:03.990 --> 00:00:06.110
+Could you actually sell at that price?
 
-00:00:14.370 --> 00:00:21.020
-First, guess how the price moved. Then make a separate call about risk, using the evidence on screen.
+00:00:06.370 --> 00:00:12.160
+In this recorded example, Jupiter
+quoted about 98 USDC for a $100 sale.
 
-00:00:21.300 --> 00:00:27.800
-Only then does the server reveal the token. You can miss the price and still get the risk question right.
+00:00:12.160 --> 00:00:14.440
+What if we sold ten times as much?
 
-00:00:28.080 --> 00:00:36.650
-Open the same token in Pre-Swap Check. Inspect pool depth, holder concentration, and the controls still active on Solana.
+00:00:14.700 --> 00:00:19.790
+The larger quote came back 23.90 USDC short of that estimate.
 
-00:00:36.930 --> 00:00:43.340
-Let's try Jupiter's token. Change the size of a sale to see how much of the pool it represents.
+00:00:19.790 --> 00:00:23.810
+Size, fees, routing and timing can all change the rate.
 
-00:00:43.620 --> 00:00:51.850
-Request a fresh route to USDC. This estimate comes from Jupiter. No wallet connects, and no transaction is sent.
+00:00:24.070 --> 00:00:26.620
+Let's run the same experiment on JUP.
 
-00:00:52.130 --> 00:00:59.910
-Back in the drill, your answers are still here. Finish all five rounds to see which decisions you missed.
+00:00:26.620 --> 00:00:31.340
+SwapDrill checks the pool on CoinGecko
+and reads token permissions on Solana.
 
-00:01:00.190 --> 00:01:07.800
-The report separates price calls from risk skills. Open a missed question to see what the evidence actually supports.
+00:00:31.600 --> 00:00:34.110
+CoinGecko's price sets the token amounts.
 
-00:01:08.080 --> 00:01:15.570
-You can share a verifiable score, or optionally sign it with a Solana wallet. Here's the receipt in a separate tab.
+00:00:34.110 --> 00:00:39.410
+Jupiter then quotes each sale separately.
+No wallet connects, and no trade is sent.
 
-00:01:15.850 --> 00:01:23.100
-Pick a weak skill and practice it three different ways. The next time a token catches your eye, you'll know what to check.
+00:00:39.670 --> 00:00:41.860
+Here the difference is only three cents.
+
+00:00:41.860 --> 00:00:45.140
+That's why I check a fresh quote for the amount I want to sell.
+
+00:00:45.400 --> 00:00:47.630
+To practice, open Daily Five.
+
+00:00:47.630 --> 00:00:53.040
+It hides the names of five real Solana pools
+from CoinGecko. I'll guess that the price rose.
+
+00:00:53.300 --> 00:00:57.260
+Now a different question. Is this pool
+old enough to show a full day of trading?
+
+00:00:57.260 --> 00:00:59.810
+It's 18 days old, so yes.
+
+00:01:00.070 --> 00:01:03.050
+I got the price wrong, but read the risk correctly.
+
+00:01:03.050 --> 00:01:05.740
+SwapDrill scores those decisions separately.
+
+00:01:06.000 --> 00:01:09.150
+After five rounds, I can see exactly what I missed.
+
+00:01:09.150 --> 00:01:12.440
+Here, I misread how much supply a few wallets held.
+
+00:01:12.700 --> 00:01:15.930
+When I come back, this device remembers the skills I missed.
+
+00:01:15.930 --> 00:01:18.940
+I'll try three new questions about large holders.
+
+00:01:19.200 --> 00:01:22.990
+The top wallets hold nearly 31%, more than a quarter.
+
+00:01:22.990 --> 00:01:24.770
+This time I got it right.
+
+00:01:25.030 --> 00:01:28.100
+Try the recorded example, then check a token yourself.
+
+00:01:28.100 --> 00:01:31.400
+That's SwapDrill. Learn before you swap.

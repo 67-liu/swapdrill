@@ -1,4 +1,4 @@
-// Reuse Next's pre-rendered pages and the same six route handlers on a Worker.
+// Reuse Next's pre-rendered pages and route handlers on a Worker.
 // Never stage .next/server code, environment files, source maps or private caches.
 import { build } from "esbuild";
 import { readdirSync, readFileSync, statSync } from "node:fs";

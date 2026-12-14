@@ -2,7 +2,7 @@
 
 **A token rallied 963%. Would a sale ten times as large return ten times as much?** In one real check, the larger quote came back **23.90 USDC short** of that assumption. SwapDrill lets Solana newcomers test this for themselves without risking money.
 
-[Try the recorded example](https://swapdrill.cuddly-drake-0740.chatgpt.site/#example) · [Play Daily 5](https://swapdrill.cuddly-drake-0740.chatgpt.site/) · [Compare live JUP quotes](https://swapdrill.cuddly-drake-0740.chatgpt.site/#jup) · [Watch the 83-second demo](https://67-liu.github.io/swapdrill/)
+[Try the recorded example](https://swapdrill.cuddly-drake-0740.chatgpt.site/#example) · [Play Daily 5](https://swapdrill.cuddly-drake-0740.chatgpt.site/) · [Compare live JUP quotes](https://swapdrill.cuddly-drake-0740.chatgpt.site/#jup) · [Watch the 92-second demo](https://67-liu.github.io/swapdrill/)
 
 Built for the [Superteam × CoinGecko Long Tail Hackathon, Consumer Apps](https://superteam.fun/earn/listing/long-tail-consumer-apps-with-coingecko-data/). No wallet, deposit or trade is required.
 
@@ -32,7 +32,13 @@ Scaling the first quote by ten gives 981.928890 USDC. The second quote was **23.
 | --- | --- |
 | ![Daily 5 before the name is revealed](docs/01-daily.png) | ![Training report with scores and a recommended practice set](docs/04-training.png) |
 
-The [narrated video](docs/swapdrill-demo.mp4) shows the December 13 single-quote workflow. The December 14 screenshots show the updated two-size comparison and practice flow. Each deployment stores its own daily draw. Tokens, prices, routes and coverage change over time.
+The [narrated demo](docs/swapdrill-demo.mp4) was recorded on the public app on December 14. It opens with the historical case, requests two live JUP quotes at 0:32, plays Daily 5 at 0:45 and revisits a missed skill at 1:13. [English captions](docs/swapdrill-en.vtt) and a [transcript](https://67-liu.github.io/swapdrill/) are available. Each deployment stores its own daily draw. Tokens, prices, routes and coverage change over time.
+
+## Optional usability study
+
+[English](https://swapdrill.cuddly-drake-0740.chatgpt.site/?test=en) · [中文](https://swapdrill.cuddly-drake-0740.chatgpt.site/?test=zh)
+
+Participants try a recorded case and request a pair of live quotes. When they finish or get stuck, they can review their active time and which results appeared, then answer four questions. This works without a wallet. Only consenting submissions reach the separate study table. Public reporting requires a second opt-in. Team sessions and automated checks are excluded. Responses are self-reported and do not establish unique users or retention. The hosted Worker accepts responses. A local build without D1 declines to save them.
 
 ## How CoinGecko API is used
 
@@ -108,7 +114,7 @@ The offline suite uses isolated fixtures. The live check uses the supplied deplo
 - `POST /api/verify` accepts the receipt token and optional address/signature pair. It verifies a completed run. Replaying a set is allowed.
 - `GET /api/inspect?mint=…` and `GET /api/quote?mint=…&usd=1000` perform read-only lookups. Quote sizes are integer dollar amounts from 100 through 25,000.
 
-Local development uses a bounded in-memory run store. Multi-instance Next.js can use Redis with conditional writes. The public build uses a Cloudflare Worker with a D1 binding named `DB`. To build that variant run `npm ci --prefix deploy` after the root install, then `npm run build:worker`. Apply the schema in [deploy/drizzle](deploy/drizzle) and configure the server secrets on the host. The adapter embeds only the two rendered pages and public static assets alongside the same six API handlers. The Worker needs Node.js compatibility. GitHub Pages serves the demo video only.
+Local development uses a bounded in-memory run store. Multi-instance Next.js can use Redis with conditional writes. The public build uses a Cloudflare Worker with a D1 binding named `DB`. To build that variant run `npm ci --prefix deploy` after the root install, then `npm run build:worker`. Apply the schema in [deploy/drizzle](deploy/drizzle) and configure the server secrets on the host. The adapter embeds only the two rendered pages and public static assets alongside seven API handlers. The Worker needs Node.js compatibility. GitHub Pages serves the demo video only.
 
 ## Built during the December 2026 hackathon
 

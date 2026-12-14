@@ -4,7 +4,7 @@ import { isIP, SocketAddress } from "node:net";
 
 import type { ApiErrorResponse } from "@/types/game";
 
-const REQUEST_LIMITS = { answer: 90, verify: 30, quote: 20, inspect: 30, practice: 20, "daily-challenge": 60 };
+const REQUEST_LIMITS = { answer: 90, verify: 30, study: 10, quote: 20, inspect: 30, practice: 20, "daily-challenge": 60 };
 const WINDOW_MS = 60_000;
 const MAX_ENTRIES = 4_096;
 

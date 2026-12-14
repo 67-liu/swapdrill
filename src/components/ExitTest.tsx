@@ -132,6 +132,10 @@ function RatePair({ mint, amount }: { mint: string; amount: number }) {
 
   const [small, large] = rows.map((row) => ("quote" in row ? row.quote : null));
   const change = compareRates(small, large);
+  const hasComparison = !expired && Boolean(change);
+  useEffect(() => {
+    if (hasComparison) window.dispatchEvent(new Event("swapdrill:quote-comparison"));
+  }, [hasComparison]);
   const error = rows.some((row) => "error" in row);
   return (
     <div className="mt-3 scroll-mt-28" ref={table}>

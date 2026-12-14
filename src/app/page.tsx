@@ -1,6 +1,7 @@
 import { GameBoard } from "../components/GameBoard";
 import { CoinGeckoAttribution } from "../components/RevealCard";
 import { APP_NAME } from "../lib/brand";
+import { UserTest } from "../components/UserTest";
 
 export default function Home() {
   return (
@@ -11,6 +12,7 @@ export default function Home() {
           <p className="font-mono text-[11px] tracking-wide text-white/40">
             {APP_NAME} · Superteam × CoinGecko Long Tail Hackathon · Not financial advice.
           </p>
+          <UserTest />
           <CoinGeckoAttribution />
         </div>
       </footer>

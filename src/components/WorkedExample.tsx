@@ -13,6 +13,9 @@ export function WorkedExample({ onLive }: { onLive: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [choice, setChoice] = useState<"scale" | "check" | null>(null);
   useEffect(() => {
+    if (choice) window.dispatchEvent(new Event("swapdrill:example-result"));
+  }, [choice]);
+  useEffect(() => {
     const open = () => {
       if (window.location.hash === "#example" && !dialog.current?.open) dialog.current?.showModal();
     };

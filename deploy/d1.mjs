@@ -25,3 +25,12 @@ export function d1Store(db) {
     },
   };
 }
+
+export function studyWriter(db) {
+  return async ({ id, day, experience, example, comparison, seconds, takeaway, obstacle, assistance, share }) => {
+    await db.prepare(
+      "INSERT INTO study_responses (id,day,version,experience,example,comparison,seconds,takeaway,obstacle,assistance,share) " +
+      "VALUES (?,?,1,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING",
+    ).bind(id, day, experience, Number(example), Number(comparison), seconds, takeaway, obstacle, assistance, Number(share)).run();
+  };
+}

@@ -201,6 +201,7 @@ export interface InspectResponse {
 }
 
 export type ApiErrorCode =
+  | "INVALID_STUDY"
   | "QUOTE_UNAVAILABLE"
   | "INVALID_ANSWER"
   | "INVALID_PROOF"

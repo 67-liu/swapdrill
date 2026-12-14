@@ -4,12 +4,16 @@ import { checkRateLimit } from "./rate-limit.ts";
 
 export async function postJSON(
   request: Request,
-  route: "answer" | "verify",
+  route: "answer" | "verify" | "study",
   handle: (input: Record<string, unknown>) => unknown,
 ) {
   const limited = checkRateLimit(request, route);
   if (limited) return limited;
-  const invalid = new ApiError(route === "answer" ? "INVALID_ANSWER" : "INVALID_PROOF", 400, "Invalid request.");
+  const invalid = new ApiError(
+    route === "study" ? "INVALID_STUDY" : route === "answer" ? "INVALID_ANSWER" : "INVALID_PROOF",
+    400,
+    "Invalid request.",
+  );
   try {
     if (request.headers.get("content-type")?.split(";")[0] !== "application/json" || !request.body) throw invalid;
     const reader = request.body.getReader();

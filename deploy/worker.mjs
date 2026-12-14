@@ -4,12 +4,15 @@ import { GET as inspect } from "../src/app/api/inspect/route.ts";
 import { GET as quote } from "../src/app/api/quote/route.ts";
 import { POST as answer } from "../src/app/api/answer/route.ts";
 import { POST as verify } from "../src/app/api/verify/route.ts";
+import { POST as study } from "../src/app/api/study/route.ts";
+import { configureStudyStore } from "../src/lib/study.ts";
 import { configureSessionStore } from "../src/lib/sessions.ts";
-import { d1Store } from "./d1.mjs";
+import { d1Store, studyWriter } from "./d1.mjs";
 import assets from "swapdrill:public";
 import { env } from "cloudflare:workers";
 
 configureSessionStore(d1Store(env.DB));
+configureStudyStore(studyWriter(env.DB));
 
 const routes = new Map([
   ["/api/daily-challenge", ["GET", daily]],
@@ -18,6 +21,7 @@ const routes = new Map([
   ["/api/quote", ["GET", quote]],
   ["/api/answer", ["POST", answer]],
   ["/api/verify", ["POST", verify]],
+  ["/api/study", ["POST", study]],
 ]);
 
 const headers = {

@@ -8,6 +8,13 @@
       "when": 1797159727137,
       "tag": "0000_dear_karen_page",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1797219573214,
+      "tag": "0001_chemical_luke_cage",
+      "breakpoints": true
     }
   ]
 }
